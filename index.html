@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crypto Tracker — XRP & Top 20</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-icon">◎</span>
+    <span class="brand-name">Crypto Tracker</span>
+  </div>
+  <div class="status">
+    <span id="last-updated">Loading…</span>
+    <button id="refresh-btn" title="Refresh now">⟳</button>
+  </div>
+</header>
+
+<main>
+  <section class="xrp-hero" id="xrp-hero">
+    <div class="xrp-hero-left">
+      <img id="xrp-icon" class="xrp-icon" alt="XRP">
+      <div>
+        <div class="xrp-title">XRP <span class="xrp-symbol">XRP</span></div>
+        <div class="xrp-price" id="xrp-price">—</div>
+        <div class="xrp-change" id="xrp-change">—</div>
+      </div>
+    </div>
+    <div class="xrp-hero-right">
+      <div class="stat"><span>Market Cap</span><strong id="xrp-mcap">—</strong></div>
+      <div class="stat"><span>24h Volume</span><strong id="xrp-vol">—</strong></div>
+      <div class="stat"><span>Rank</span><strong id="xrp-rank">—</strong></div>
+    </div>
+  </section>
+
+  <section class="chart-section">
+    <div class="chart-header">
+      <div class="chart-title">
+        <img id="chart-coin-icon" class="chart-coin-icon" alt="">
+        <span id="chart-coin-name">XRP</span> Price Chart
+      </div>
+      <div class="timeframes" id="timeframes">
+        <button data-days="1">24H</button>
+        <button data-days="7" class="active">7D</button>
+        <button data-days="30">30D</button>
+        <button data-days="90">90D</button>
+        <button data-days="365">1Y</button>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="price-chart"></canvas>
+    </div>
+  </section>
+
+  <section class="list-section">
+    <h2>Top 20 Coins</h2>
+    <div class="table-wrap">
+      <table id="coin-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Coin</th>
+            <th>Price</th>
+            <th>24h %</th>
+            <th>Market Cap</th>
+            <th>7d Trend</th>
+          </tr>
+        </thead>
+        <tbody id="coin-table-body">
+          <tr><td colspan="6" class="loading-row">Loading top 20 coins…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>Data: CoinGecko API · Auto-refreshes every 60s · Not financial advice</span>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
