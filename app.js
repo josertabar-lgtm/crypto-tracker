@@ -63,17 +63,88 @@ async function fetchChartData(coinId, days) {
   return res.json();
 }
 
-function renderXrpHero(xrp) {
-  if (!xrp) return;
-  document.getElementById("xrp-icon").src = xrp.image;
-  document.getElementById("xrp-price").textContent = fmtUsd(xrp.current_price);
-  const change = xrp.price_change_percentage_24h;
-  const changeEl = document.getElementById("xrp-change");
-  changeEl.textContent = `${fmtPct(change)} (24h)`;
-  changeEl.className = "xrp-change " + (change >= 0 ? "up" : "down");
-  document.getElementById("xrp-mcap").textContent = fmtCompact(xrp.market_cap);
-  document.getElementById("xrp-vol").textContent = fmtCompact(xrp.total_volume);
-  document.getElementById("xrp-rank").textContent = `#${xrp.market_cap_rank}`;
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (m) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[m]));
+}
+
+function topCardHtml(c) {
+  const change = c.price_change_percentage_24h;
+  const up = change >= 0;
+  const classes = ["top-card"];
+  if (c.id === selectedCoin.id) classes.push("selected");
+  if (c.id === XRP_ID) classes.push("is-xrp");
+  return `
+    <div class="${classes.join(" ")}" data-id="${c.id}">
+      <div class="top-card-rank">#${c.market_cap_rank}</div>
+      <img src="${c.image}" alt="${c.symbol}">
+      <div class="top-card-name">${c.name}<span class="top-card-symbol">${c.symbol}</span></div>
+      <div class="top-card-price">${fmtUsd(c.current_price)}</div>
+      <div class="top-card-change ${up ? "up" : "down"}">${fmtPct(change)}</div>
+    </div>`;
+}
+
+function renderTopCards(list) {
+  const top3 = list.slice(0, 3);
+  const xrp = list.find((c) => c.id === XRP_ID);
+  const xrpInTop3 = top3.some((c) => c.id === XRP_ID);
+  const cards = xrpInTop3 || !xrp ? top3 : [...top3, xrp];
+  const container = document.getElementById("top-cards");
+  container.innerHTML = cards.map(topCardHtml).join("");
+  container.querySelectorAll(".top-card").forEach((el) => {
+    el.addEventListener("click", () => {
+      const c = list.find((x) => x.id === el.dataset.id);
+      if (c) selectCoin(c);
+    });
+  });
+}
+
+function parseGoogleNewsItem(item) {
+  const idx = item.title.lastIndexOf(" - ");
+  if (idx > -1) {
+    return { title: item.title.slice(0, idx), source: item.title.slice(idx + 3), link: item.link, pubDate: item.pubDate };
+  }
+  return { title: item.title, source: "", link: item.link, pubDate: item.pubDate };
+}
+
+async function fetchNews(coinName) {
+  const searchUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(coinName + " cryptocurrency")}&hl=en-US&gl=US&ceid=US:en`;
+  const url = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(searchUrl)}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`News request failed: ${res.status}`);
+  const data = await res.json();
+  if (data.status !== "ok") throw new Error("News feed error");
+  return (data.items || []).slice(0, 5).map(parseGoogleNewsItem);
+}
+
+function formatNewsDate(pubDate) {
+  if (!pubDate) return "";
+  const d = new Date(pubDate.replace(" ", "T") + "Z");
+  if (isNaN(d)) return "";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+async function loadNews(coinName) {
+  const listEl = document.getElementById("news-list");
+  document.getElementById("news-coin-name").textContent = `— ${coinName}`;
+  listEl.innerHTML = `<li class="news-loading">Loading news for ${escapeHtml(coinName)}…</li>`;
+  try {
+    const items = await fetchNews(coinName);
+    if (!items.length) {
+      listEl.innerHTML = `<li class="news-empty">No recent news found for ${escapeHtml(coinName)}.</li>`;
+      return;
+    }
+    listEl.innerHTML = items.map((n) => `
+      <li class="news-item">
+        <a href="${escapeHtml(n.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(n.title)}</a>
+        <div class="news-meta">${n.source ? escapeHtml(n.source) + " · " : ""}${formatNewsDate(n.pubDate)}</div>
+      </li>
+    `).join("");
+  } catch (err) {
+    console.error("Failed to load news:", err);
+    listEl.innerHTML = `<li class="news-empty">Couldn't load news right now. Try again shortly.</li>`;
+  }
 }
 
 function renderTable(list) {
@@ -110,7 +181,11 @@ function selectCoin(c) {
   document.querySelectorAll("#coin-table-body tr").forEach((row) => {
     row.classList.toggle("selected", row.dataset.id === c.id);
   });
+  document.querySelectorAll("#top-cards .top-card").forEach((card) => {
+    card.classList.toggle("selected", card.dataset.id === c.id);
+  });
   loadChart();
+  loadNews(c.name);
 }
 
 function bucketLabel(days) {
@@ -185,8 +260,7 @@ async function refreshAll(spin) {
   if (spin) btn.classList.add("spinning");
   try {
     coins = await fetchTopCoins();
-    const xrp = coins.find((c) => c.id === XRP_ID);
-    renderXrpHero(xrp);
+    renderTopCards(coins);
     renderTable(coins);
     if (!chart) await loadChart();
     setLastUpdated();
@@ -211,11 +285,12 @@ document.getElementById("refresh-btn").addEventListener("click", () => refreshAl
 
 document.getElementById("chart-coin-icon").src = "";
 refreshAll(false).then(() => {
-  // Default chart focus on XRP after first load
+  // Default chart + news focus on XRP after first load
   const xrp = coins.find((c) => c.id === XRP_ID);
   if (xrp) {
     document.getElementById("chart-coin-icon").src = xrp.image;
   }
+  loadNews(selectedCoin.name);
 });
 
 refreshTimer = setInterval(() => refreshAll(false), REFRESH_MS);
